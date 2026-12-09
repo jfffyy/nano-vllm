@@ -1,19 +1,16 @@
+import argparse
 import os
 
 from nanovllm import LLM, SamplingParams
 from transformers import AutoTokenizer
 
 
-def main():
-    path = (
-        "D:/sdxx/models/Qwen3-0.6B/"
-        if os.name == "nt"
-        else "/mnt/d/sdxx/models/Qwen3-0.6B/"
-    )
+def main(args):
+    path = os.path.expanduser(args.model_path)
     tokenizer = AutoTokenizer.from_pretrained(path)
     llm = LLM(path, enforce_eager=True, tensor_parallel_size=1)
 
-    sampling_params = SamplingParams(temperature=0.6, max_tokens=256)
+    sampling_params = SamplingParams(temperature=args.temperature, max_tokens=args.max_tokens)
     prompts = [
         "introduce yourself",
         "list all prime numbers within 100",
@@ -35,4 +32,11 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    argparse = argparse.ArgumentParser(description="nano vllm")
+    argparse.add_argument("--model-path", type=str, default="/mnt/d/sdxx/models/Qwen3-0.6B/")
+    argparse.add_argument("--tensor-parallel-size", "--tp", type=int, default=1)
+    argparse.add_argument("--enforce-eager", type=bool, default=True)
+    argparse.add_argument("--temperature", type=float, default=0.6)
+    argparse.add_argument("--max-tokens", type=int, default=256)
+    args = argparse.parse_args()
+    main(args)
