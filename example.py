@@ -8,9 +8,14 @@ from transformers import AutoTokenizer
 def main(args):
     path = os.path.expanduser(args.model_path)
     tokenizer = AutoTokenizer.from_pretrained(path)
-    llm = LLM(path, enforce_eager=True, tensor_parallel_size=1)
+    llm = LLM(path, enforce_eager=args.enforce_eager, tensor_parallel_size=args.tensor_parallel_size)
 
-    sampling_params = SamplingParams(temperature=args.temperature, max_tokens=args.max_tokens)
+    sampling_params = SamplingParams(
+        temperature=args.temperature,
+        max_tokens=args.max_tokens,
+        top_k=args.top_k,
+        top_p=args.top_p,
+    )
     prompts = [
         "introduce yourself",
         "list all prime numbers within 100",
@@ -32,11 +37,13 @@ def main(args):
 
 
 if __name__ == "__main__":
-    argparse = argparse.ArgumentParser(description="nano vllm")
-    argparse.add_argument("--model-path", type=str, default="/mnt/d/sdxx/models/Qwen3-0.6B/")
-    argparse.add_argument("--tensor-parallel-size", "--tp", type=int, default=1)
-    argparse.add_argument("--enforce-eager", type=bool, default=True)
-    argparse.add_argument("--temperature", type=float, default=0.6)
-    argparse.add_argument("--max-tokens", type=int, default=256)
-    args = argparse.parse_args()
+    parser = argparse.ArgumentParser(description="nano vllm")
+    parser.add_argument("--model-path", type=str, default="/mnt/d/sdxx/models/Qwen3-0.6B/")
+    parser.add_argument("--tensor-parallel-size", "--tp", type=int, default=1)
+    parser.add_argument("--enforce-eager", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--temperature", type=float, default=0.6)
+    parser.add_argument("--top-k", type=int, default=-1)
+    parser.add_argument("--top-p", type=float, default=1.0)
+    parser.add_argument("--max-tokens", type=int, default=256)
+    args = parser.parse_args()
     main(args)

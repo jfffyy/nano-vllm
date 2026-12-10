@@ -191,9 +191,23 @@ class ModelRunner:
         return input_ids, positions
 
     def prepare_sample(self, seqs: list[Sequence]):
-        temperatures = [seq.temperature for seq in seqs]
-        temperatures = torch.tensor(temperatures, dtype=torch.float32, pin_memory=True).cuda(non_blocking=True)
-        return temperatures
+        temperatures = torch.tensor(
+            [seq.temperature for seq in seqs], dtype=torch.float32, pin_memory=True
+        ).cuda(non_blocking=True)
+        top_k_list = [seq.top_k for seq in seqs]
+        top_ks = (
+            torch.tensor(top_k_list, dtype=torch.int64, pin_memory=True).cuda(non_blocking=True)
+            if any(k > 0 for k in top_k_list)
+            else None
+        )
+        top_p_list = [seq.top_p for seq in seqs]
+        top_ps = (
+            torch.tensor(top_p_list, dtype=torch.float32, pin_memory=True).cuda(non_blocking=True)
+            if any(p < 1.0 for p in top_p_list)
+            else None
+        )
+        max_top_k = max(top_k_list) if top_k_list and all(k > 0 for k in top_k_list) else None
+        return temperatures, top_ks, top_ps, max_top_k
 
     @torch.inference_mode()
     def run_model(self, input_ids: torch.Tensor, positions: torch.Tensor, is_prefill: bool):
@@ -216,9 +230,9 @@ class ModelRunner:
 
     def run(self, seqs: list[Sequence], is_prefill: bool) -> list[int]:
         input_ids, positions = self.prepare_prefill(seqs) if is_prefill else self.prepare_decode(seqs)
-        temperatures = self.prepare_sample(seqs) if self.rank == 0 else None
+        sample_args = self.prepare_sample(seqs) if self.rank == 0 else None
         logits = self.run_model(input_ids, positions, is_prefill)
-        token_ids = self.sampler(logits, temperatures).tolist() if self.rank == 0 else None
+        token_ids = self.sampler(logits, *sample_args).tolist() if self.rank == 0 else None
         reset_context()
         return token_ids
 
